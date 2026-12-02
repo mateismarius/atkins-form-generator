@@ -18,7 +18,7 @@ function YNToggle({value,onChange,t}){
 }
 
 const COMPANY_LIST=["AtkinsRéalis","Computacenter","Sword Services","Maber Construction Ltd","Contour","STS","Mitie","Costain"];
-const AUTHOR_LIST=["Fred Tebbenham","Peter Murphy","Mat Godwin","Marius Matei","Jacob McCalla"];
+const AUTHOR_LIST=["Fred Tebbenham","Peter Murphy","Mat Godwin","Marius Matei","Karl Wenham"];
 const POSITION_LIST=["CM","Supervisor","Engineer","Operative"];
 const TEAM_LIST=["TEAM 1","TEAM 2","TEAM 3","TEAM 4","TEAM 5","TEAM 6"];
 
@@ -363,7 +363,7 @@ export default function DailyUpdateReport({onBack,logoSrc}){
                                 </div>
                                 <button onClick={()=>removeActivity(act.id)} style={{fontSize:11,color:t.accentRed,background:"none",border:"none",cursor:"pointer",fontWeight:600}}>✕ Remove</button>
                             </div>
-                            <textarea value={act.description} onChange={e=>updActivity(act.id,"description",e.target.value)} rows={5} style={{...inp,resize:"vertical",minHeight:80}} placeholder={"Hi Peter, hope you're well.\nPlease insert the works completed by your team."} />
+                            <textarea value={act.description} onChange={e=>updActivity(act.id,"description",e.target.value)} rows={5} style={{...inp,resize:"vertical",minHeight:80}} placeholder={""} />
                         </div>
                     ))}
                     {(data.teamActivities||[]).length===0&&<div style={{textAlign:"center",padding:16,color:t.textDim,fontSize:13}}>No activity entries. Add one per team.</div>}
