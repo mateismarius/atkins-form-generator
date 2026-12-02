@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { IMAGE_ACCEPT, imageInputHandler, processImageFiles } from "./shared/images";
 
 function useDarkMode() {
     const [dark, setDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
@@ -384,14 +385,7 @@ function SignaturePad({value,onChange,t}){
         if(canvas){onChange(canvas.toDataURL("image/png"));setMode("preview");}
     };
 
-    const handleUpload=(e)=>{
-        const file=e.target.files[0];
-        if(!file)return;
-        const reader=new FileReader();
-        reader.onload=(ev)=>{onChange(ev.target.result);setMode("preview");};
-        reader.readAsDataURL(file);
-        e.target.value="";
-    };
+    const handleUpload=imageInputHandler(dataUrl=>{onChange(dataUrl);setMode("preview");},{compress:false});
 
     const handleClear=()=>{onChange("");setMode("idle");};
 
@@ -431,7 +425,7 @@ function SignaturePad({value,onChange,t}){
             </button>
             <label style={{padding:"8px 16px",borderRadius:8,border:`1.5px dashed ${t.border}`,backgroundColor:t.bgInput,color:t.textMuted,cursor:"pointer",fontSize:12,fontFamily:"inherit",display:"flex",alignItems:"center",gap:6}}>
                 <span style={{fontSize:14}}>📷</span> Upload Image
-                <input type="file" accept="image/*" onChange={handleUpload} style={{display:"none"}} />
+                <input type="file" accept={IMAGE_ACCEPT} onChange={handleUpload} style={{display:"none"}} />
             </label>
         </div>
     );
@@ -540,7 +534,11 @@ export default function PGIForm({ onBack, logoSrc }) {
     const removeAction=id=>setActions(p=>p.filter(a=>a.id!==id));
     const updateAction=(id,k,v)=>setActions(p=>p.map(a=>a.id===id?{...a,[k]:v}:a));
 
-    const handleImageUpload=e=>{Array.from(e.target.files).forEach(file=>{const reader=new FileReader();reader.onload=ev=>setImages(prev=>[...prev,{id:Date.now()+Math.random(),dataUrl:ev.target.result,caption:"",fileName:file.name}]);reader.readAsDataURL(file);});e.target.value="";};
+    const [converting,setConverting]=useState(0);
+    const handleImageUpload=e=>{
+        const files=Array.from(e.target.files);e.target.value="";
+        processImageFiles(files,(dataUrl,file)=>setImages(prev=>[...prev,{id:Date.now()+Math.random(),dataUrl,caption:"",fileName:file.name}]),{onProgress:d=>setConverting(c=>c+d)});
+    };
     const removeImage=id=>setImages(p=>p.filter(img=>img.id!==id));
     const updateImageCaption=(id,caption)=>setImages(p=>p.map(img=>img.id===id?{...img,caption}:img));
     const moveImage=(idx,dir)=>setImages(p=>{const a=[...p];const n=idx+dir;if(n<0||n>=a.length)return a;[a[idx],a[n]]=[a[n],a[idx]];return a;});
@@ -688,10 +686,11 @@ export default function PGIForm({ onBack, logoSrc }) {
                     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
                         <div style={{fontSize:14,fontWeight:700}}>Photo Evidence</div>
                         <label style={{padding:"7px 16px",borderRadius:8,border:"none",backgroundColor:t.accent,color:"#fff",cursor:"pointer",fontSize:12,fontWeight:600,display:"inline-flex",alignItems:"center",gap:4,fontFamily:"inherit"}}>
-                            + Upload Photos<input type="file" accept="image/*" multiple onChange={handleImageUpload} style={{display:"none"}} />
+                            + Upload Photos<input type="file" accept={IMAGE_ACCEPT} multiple onChange={handleImageUpload} style={{display:"none"}} />
                         </label>
                     </div>
-                    {images.length===0&&<div style={{textAlign:"center",padding:20,color:t.textDim,fontSize:13}}>No photos uploaded. Images appear 4 per page in the report.</div>}
+                    {converting>0&&<div style={{padding:"8px 12px",marginBottom:10,borderRadius:8,fontSize:12,backgroundColor:t.bgCardAlt,border:`1px solid ${t.border}`,color:t.textMuted}}>Processing {converting} photo{converting!==1?"s":""}… (HEIC photos can take a few seconds)</div>}
+                    {images.length===0&&converting===0&&<div style={{textAlign:"center",padding:20,color:t.textDim,fontSize:13}}>No photos uploaded. Images appear 4 per page in the report.</div>}
                     {images.length>0&&<div style={{fontSize:11,color:t.textMuted,marginBottom:10}}>{images.length} photo(s) — {Math.ceil(images.length/4)} page(s) in report</div>}
                     <div style={{display:"grid",gridTemplateColumns:mobile?"repeat(2,1fr)":"repeat(4,1fr)",gap:8}}>
                         {images.map((img,idx)=>(

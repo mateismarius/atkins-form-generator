@@ -1,4 +1,7 @@
 import { useState, useRef, useEffect } from "react";
+import { IMAGE_ACCEPT, processImageFiles } from "./shared/images";
+import { RichText, RichTextEditor } from "./shared/RichText";
+import { answerColor } from "./shared/yesNo";
 
 function useDarkMode(){const [d,setD]=useState(()=>window.matchMedia?.("(prefers-color-scheme: dark)").matches??false);useEffect(()=>{const mq=window.matchMedia("(prefers-color-scheme: dark)");const h=e=>setD(e.matches);mq.addEventListener("change",h);return()=>mq.removeEventListener("change",h);},[]);return d;}
 function useMobile(bp=640){const [m,setM]=useState(()=>window.innerWidth<bp);useEffect(()=>{const h=()=>setM(window.innerWidth<bp);window.addEventListener("resize",h);return()=>window.removeEventListener("resize",h);},[bp]);return m;}
@@ -45,23 +48,13 @@ const defaultReport={
 const defaultWorkEntry=()=>({id:Date.now(),area:"",supplier:"",details:""});
 
 // ─── Yes/No Toggle ───
-// function YNToggle({value,onChange,t}){
-//     return (
-//         <div style={{display:"flex",gap:4}}>
-//             {["Yes","No"].map(opt=>(
-//                 <button key={opt} onClick={()=>onChange(value===opt?"":opt)}
-//                         style={{padding:"6px 16px",borderRadius:6,fontSize:12,cursor:"pointer",fontFamily:"inherit",border:value===opt?"2px solid transparent":`1px solid ${t.border}`,fontWeight:value===opt?700:400,backgroundColor:value===opt?(opt==="Yes"?t.statusY:t.statusN):t.bgInput,color:value===opt?"#fff":t.text}}>{opt}</button>
-//             ))}
-//         </div>
-//     );
-// }
-
-function YNToggle({value,onChange,t}){
+// invert: for negatively phrased questions ("Any H&S issues?") Yes is red and No is green
+function YNToggle({value,onChange,t,invert=false}){
     return (
         <div style={{display:"flex",gap:4}}>
             {["Yes","No"].map(opt=>(
                 <button key={opt} onClick={()=>onChange(value===opt?"":opt)}
-                        style={{padding:"6px 16px",borderRadius:6,fontSize:12,cursor:"pointer",fontFamily:"inherit",border:value===opt?"2px solid transparent":`1px solid ${t.border}`,fontWeight:value===opt?700:400,backgroundColor:value===opt?(opt==="Yes"?t.statusY:t.statusN):t.bgInput,color:value===opt?"#fff":t.text}}>{opt}</button>
+                        style={{padding:"6px 16px",borderRadius:6,fontSize:12,cursor:"pointer",fontFamily:"inherit",border:value===opt?"2px solid transparent":`1px solid ${t.border}`,fontWeight:value===opt?700:400,backgroundColor:value===opt?answerColor(opt,invert):t.bgInput,color:value===opt?"#fff":t.text}}>{opt}</button>
             ))}
         </div>
     );
@@ -146,7 +139,7 @@ function PrintReport({data,logoSrc,images}){
                                     <td style={{borderBottom:i===entries.length-1?"2px solid #999":"1px solid #eee",padding:"6px 10px",fontSize:"10px",verticalAlign:"top",...(i===0?{borderTop:"1px solid #999"}:{})}}>
                                         {i===0&&<div style={{fontWeight:700,fontSize:"11px",marginBottom:4,paddingBottom:3,borderBottom:"1px solid #ccc"}}>{supplier}</div>}
                                         <div style={{paddingLeft:8}}><div style={{fontWeight:700,marginBottom:2}}>{e.area}</div>
-                                            <div style={{whiteSpace:"pre-wrap",overflowWrap:"break-word",wordBreak:"break-word"}}>{e.details}</div></div>
+                                            <div style={{overflowWrap:"break-word",wordBreak:"break-word"}}><RichText value={e.details} /></div></div>
                                     </td>
                                 </tr>
                             ))
@@ -220,7 +213,11 @@ export default function NightshiftReport({onBack,logoSrc}){
     const addWork=()=>setData(p=>({...p,workEntries:[...p.workEntries,defaultWorkEntry()]}));
     const removeWork=id=>setData(p=>({...p,workEntries:p.workEntries.filter(w=>w.id!==id)}));
     const updWork=(id,k,v)=>setData(p=>({...p,workEntries:p.workEntries.map(w=>w.id===id?{...w,[k]:v}:w)}));
-    const handleImageUpload=e=>{Array.from(e.target.files).forEach(file=>{const url=URL.createObjectURL(file);const img=new Image();img.onload=()=>{const MAX=1200;let w=img.width,h=img.height;if(w>MAX||h>MAX){if(w>h){h=Math.round(h*MAX/w);w=MAX}else{w=Math.round(w*MAX/h);h=MAX}}const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;canvas.getContext("2d").drawImage(img,0,0,w,h);const compressed=canvas.toDataURL("image/jpeg",0.7);URL.revokeObjectURL(url);setImages(prev=>[...prev,{id:Date.now()+Math.random(),dataUrl:compressed,caption:"",fileName:file.name,group:""}]);};img.onerror=()=>{URL.revokeObjectURL(url);const reader=new FileReader();reader.onload=ev=>setImages(prev=>[...prev,{id:Date.now()+Math.random(),dataUrl:ev.target.result,caption:"",fileName:file.name,group:""}]);reader.readAsDataURL(file);};img.src=url;});e.target.value="";};
+    const [converting,setConverting]=useState(0);
+    const handleImageUpload=e=>{
+        const files=Array.from(e.target.files);e.target.value="";
+        processImageFiles(files,(dataUrl,file)=>setImages(prev=>[...prev,{id:Date.now()+Math.random(),dataUrl,caption:"",fileName:file.name,group:""}]),{onProgress:d=>setConverting(c=>c+d)});
+    };
     const removeImage=id=>setImages(p=>p.filter(img=>img.id!==id));
     const updateImageCaption=(id,caption)=>setImages(p=>p.map(img=>img.id===id?{...img,caption}:img));
     const updateImageGroup=(id,group)=>setImages(p=>p.map(img=>img.id===id?{...img,group}:img));
@@ -307,14 +304,14 @@ export default function NightshiftReport({onBack,logoSrc}){
                 {/* Yes/No Sections */}
                 {[
                     {key:"nabsAttended",ckey:"nabsComments",label:"DABS or NABS attended"},
-                    {key:"generalIssues",ckey:"generalComments",label:"General Issues"},
+                    {key:"generalIssues",ckey:"generalComments",label:"General Issues",invert:true},
                     {key:"smokeIsolation",ckey:"smokeComments",label:"Smoke Head Isolation in Place"},
-                    {key:"hsIssues",ckey:"hsComments",label:"Any H&S Issues"}
-                ].map(({key,ckey,label})=>(
+                    {key:"hsIssues",ckey:"hsComments",label:"Any H&S Issues",invert:true}
+                ].map(({key,ckey,label,invert})=>(
                     <div key={key} style={{backgroundColor:t.bgCard,borderRadius:12,padding:20,marginBottom:14,border:`1px solid ${t.border}`}}>
                         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
                             <div style={{fontSize:14,fontWeight:700}}>{label}</div>
-                            <YNToggle value={data[key]} onChange={v=>upd(key,v)} t={t} />
+                            <YNToggle value={data[key]} onChange={v=>upd(key,v)} t={t} invert={invert} />
                         </div>
                         <textarea value={data[ckey]||""} onChange={e=>upd(ckey,e.target.value)} placeholder="Add comments..." rows={2} style={{...inp,resize:"vertical",minHeight:40}} />
                     </div>
@@ -351,7 +348,7 @@ export default function NightshiftReport({onBack,logoSrc}){
                                 </div>
                             </div>
                             <label style={{...lbl,fontSize:10}}>Work Details</label>
-                            <textarea value={entry.details} onChange={e=>updWork(entry.id,"details",e.target.value)} placeholder="Describe works carried out..." rows={3} style={{...inp,resize:"vertical",minHeight:60}} />
+                            <RichTextEditor value={entry.details} onChange={v=>updWork(entry.id,"details",v)} placeholder="Describe works carried out..." rows={3} t={t} />
                         </div>
                     ))}
                 </div>
@@ -361,10 +358,11 @@ export default function NightshiftReport({onBack,logoSrc}){
                     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
                         <div style={{fontSize:14,fontWeight:700}}>Photo Evidence</div>
                         <label style={{padding:"7px 16px",borderRadius:8,border:"none",backgroundColor:t.accent,color:"#fff",cursor:"pointer",fontSize:12,fontWeight:600,display:"inline-flex",alignItems:"center",gap:4,fontFamily:"inherit"}}>
-                            + Upload Photos<input type="file" accept="image/*,.heic,.heif" multiple onChange={handleImageUpload} style={{display:"none"}} />
+                            + Upload Photos<input type="file" accept={IMAGE_ACCEPT} multiple onChange={handleImageUpload} style={{display:"none"}} />
                         </label>
                     </div>
-                    {images.length===0&&<div style={{textAlign:"center",padding:20,color:t.textDim,fontSize:13}}>No photos uploaded. Images appear 4 per page in the report.</div>}
+                    {converting>0&&<div style={{padding:"8px 12px",marginBottom:10,borderRadius:8,fontSize:12,backgroundColor:t.bgCardAlt,border:`1px solid ${t.border}`,color:t.textMuted}}>Processing {converting} photo{converting!==1?"s":""}… (HEIC photos can take a few seconds)</div>}
+                    {images.length===0&&converting===0&&<div style={{textAlign:"center",padding:20,color:t.textDim,fontSize:13}}>No photos uploaded. Images appear 4 per page in the report.</div>}
                     {images.length>0&&<div style={{fontSize:11,color:t.textMuted,marginBottom:10}}>{images.length} photo(s) — {Math.ceil(images.length/4)} page(s) in report</div>}
                     <div style={{display:"grid",gridTemplateColumns:mobile?"repeat(2,1fr)":"repeat(4,1fr)",gap:8}}>
                         {images.map((img,idx)=>(

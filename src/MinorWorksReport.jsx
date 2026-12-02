@@ -1,4 +1,7 @@
 import { useState, useRef, useEffect } from "react";
+import { IMAGE_ACCEPT, processImageFiles } from "./shared/images";
+import { RichText, RichTextEditor } from "./shared/RichText";
+import { answerColor, isNegativeLabel } from "./shared/yesNo";
 
 function useDarkMode(){const [d,setD]=useState(()=>window.matchMedia?.("(prefers-color-scheme: dark)").matches??false);useEffect(()=>{const mq=window.matchMedia("(prefers-color-scheme: dark)");const h=e=>setD(e.matches);mq.addEventListener("change",h);return()=>mq.removeEventListener("change",h);},[]);return d;}
 function useMobile(bp=640){const [m,setM]=useState(()=>window.innerWidth<bp);useEffect(()=>{const h=()=>setM(window.innerWidth<bp);window.addEventListener("resize",h);return()=>window.removeEventListener("resize",h);},[bp]);return m;}
@@ -13,8 +16,9 @@ function HeaderSelect({value,onChange,options,placeholder,t}){
     if(show) return (<div style={w}><input type="text" value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} style={{...f,overflow:"hidden",textOverflow:"ellipsis"}} /><button onClick={()=>{setMode("select");onChange("");}} style={b}>▼</button></div>);
     return (<div style={w}><select value={value} onChange={e=>onChange(e.target.value)} style={{...f,appearance:"auto"}}><option value="">— Select —</option>{options.map((o,i)=><option key={i} value={o}>{o}</option>)}</select><button onClick={()=>setMode("custom")} style={b}>✎</button></div>);
 }
-function YNToggle({value,onChange,t}){
-    return (<div style={{display:"flex",gap:4}}>{["Yes","No"].map(opt=>(<button key={opt} onClick={()=>onChange(value===opt?"":opt)} style={{padding:"4px 12px",borderRadius:6,fontSize:11,cursor:"pointer",fontFamily:"inherit",border:value===opt?"2px solid transparent":`1px solid ${t.border}`,fontWeight:value===opt?700:400,backgroundColor:value===opt?(opt==="Yes"?t.statusY:t.statusN):t.bgInput,color:value===opt?"#fff":t.text}}>{opt}</button>))}</div>);
+// invert: for negatively phrased questions ("Any issues?") Yes is red and No is green
+function YNToggle({value,onChange,t,invert=false}){
+    return (<div style={{display:"flex",gap:4}}>{["Yes","No"].map(opt=>(<button key={opt} onClick={()=>onChange(value===opt?"":opt)} style={{padding:"4px 12px",borderRadius:6,fontSize:11,cursor:"pointer",fontFamily:"inherit",border:value===opt?"2px solid transparent":`1px solid ${t.border}`,fontWeight:value===opt?700:400,backgroundColor:value===opt?answerColor(opt,invert):t.bgInput,color:value===opt?"#fff":t.text}}>{opt}</button>))}</div>);
 }
 
 const SUPPLIER_LIST=["Computacenter","Sword Services","Maber Construction Ltd","Contour","STS","Mitie"];
@@ -77,13 +81,13 @@ function PrintReport({data,logoSrc,images}){
 
                         {/* Site Checks */}
                         <table style={{width:"100%",borderCollapse:"collapse",marginBottom:8}}>
-                            <tbody>{(()=>{const checks=sup.siteChecks.filter(x=>x.label);const rows=[];for(let i=0;i<checks.length;i+=2){const a=checks[i],b=checks[i+1];rows.push(<tr key={i}><td style={lh}>{a.label}</td><td style={{...c,fontWeight:600,color:a.value==="Yes"?"#059669":a.value==="No"?"#dc2626":"#6b7280"}}>{a.value||"—"}</td>{b?<><td style={lh}>{b.label}</td><td style={{...c,fontWeight:600,color:b.value==="Yes"?"#059669":b.value==="No"?"#dc2626":"#6b7280"}}>{b.value||"—"}</td></>:<><td style={lh}/><td style={c}/></>}</tr>);}return rows;})()}</tbody>
+                            <tbody>{(()=>{const checks=sup.siteChecks.filter(x=>x.label);const rows=[];for(let i=0;i<checks.length;i+=2){const a=checks[i],b=checks[i+1];rows.push(<tr key={i}><td style={lh}>{a.label}</td><td style={{...c,fontWeight:600,color:answerColor(a.value,isNegativeLabel(a.label))}}>{a.value||"—"}</td>{b?<><td style={lh}>{b.label}</td><td style={{...c,fontWeight:600,color:answerColor(b.value,isNegativeLabel(b.label))}}>{b.value||"—"}</td></>:<><td style={lh}/><td style={c}/></>}</tr>);}return rows;})()}</tbody>
                         </table>
 
                         {/* Area + Activity */}
                         <table style={{width:"100%",borderCollapse:"collapse",marginBottom:8}}>
                             <thead><tr><th style={sh}>Area of Works</th><th style={sh}>Activity Description</th></tr></thead>
-                            <tbody><tr><td style={{...c,whiteSpace:"pre-wrap",width:"35%"}}>{sup.areaOfWorks||"—"}</td><td style={{...c,whiteSpace:"pre-wrap"}}>{sup.activityDescription||"—"}</td></tr></tbody>
+                            <tbody><tr><td style={{...c,whiteSpace:"pre-wrap",width:"35%"}}>{sup.areaOfWorks||"—"}</td><td style={c}><RichText value={sup.activityDescription} fallback="—" /></td></tr></tbody>
                         </table>
 
                         {/* Supplier photos */}
@@ -102,11 +106,11 @@ function PrintReport({data,logoSrc,images}){
             {/* Shared: H&S + Issues */}
             <table style={{width:"100%",borderCollapse:"collapse",marginBottom:10}}>
                 <thead><tr><th style={h}>Health & Safety Issues / Concerns</th></tr></thead>
-                <tbody><tr><td style={{...c,whiteSpace:"pre-wrap"}}>{data.hsIssues||"N/A"}</td></tr></tbody>
+                <tbody><tr><td style={c}><RichText value={data.hsIssues} fallback="N/A" /></td></tr></tbody>
             </table>
             <table style={{width:"100%",borderCollapse:"collapse",marginBottom:10}}>
                 <thead><tr><th style={h}>Issues</th><th style={h}>Resolution</th></tr></thead>
-                <tbody>{data.issuesResolution.filter(x=>x.issue).length===0?<tr><td style={c}>N/A</td><td style={c}>N/A</td></tr>:data.issuesResolution.map((ir,i)=>(<tr key={i}><td style={{...c,whiteSpace:"pre-wrap",width:"50%"}}>{ir.issue}</td><td style={{...c,whiteSpace:"pre-wrap"}}>{ir.resolution}</td></tr>))}</tbody>
+                <tbody>{data.issuesResolution.filter(x=>x.issue).length===0?<tr><td style={c}>N/A</td><td style={c}>N/A</td></tr>:data.issuesResolution.map((ir,i)=>(<tr key={i}><td style={{...c,width:"50%"}}><RichText value={ir.issue} /></td><td style={{...c,whiteSpace:"pre-wrap"}}>{ir.resolution}</td></tr>))}</tbody>
             </table>
 
             <div style={{fontSize:"8px",color:"#888",textAlign:"center",paddingTop:8,borderTop:"1px solid #ccc"}}>AtkinsRéalis - Baseline / Référence</div>
@@ -150,7 +154,11 @@ export default function MinorWorksReport({onBack,logoSrc}){
     const removeIssue=id=>setData(p=>({...p,issuesResolution:p.issuesResolution.filter(x=>x.id!==id)}));
     const updIssue=(id,k,v)=>setData(p=>({...p,issuesResolution:p.issuesResolution.map(x=>x.id===id?{...x,[k]:v}:x)}));
 
-    const handleImageUpload=e=>{Array.from(e.target.files).forEach(file=>{const url=URL.createObjectURL(file);const img=new Image();img.onload=()=>{const MAX=1200;let w=img.width,h=img.height;if(w>MAX||h>MAX){if(w>h){h=Math.round(h*MAX/w);w=MAX}else{w=Math.round(w*MAX/h);h=MAX}}const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;canvas.getContext("2d").drawImage(img,0,0,w,h);const compressed=canvas.toDataURL("image/jpeg",0.7);URL.revokeObjectURL(url);setImages(prev=>[...prev,{id:Date.now()+Math.random(),dataUrl:compressed,caption:"",fileName:file.name,group:""}]);};img.onerror=()=>{URL.revokeObjectURL(url);const reader=new FileReader();reader.onload=ev=>setImages(prev=>[...prev,{id:Date.now()+Math.random(),dataUrl:ev.target.result,caption:"",fileName:file.name,group:""}]);reader.readAsDataURL(file);};img.src=url;});e.target.value="";};
+    const [converting,setConverting]=useState(0);
+    const handleImageUpload=e=>{
+        const files=Array.from(e.target.files);e.target.value="";
+        processImageFiles(files,(dataUrl,file)=>setImages(prev=>[...prev,{id:Date.now()+Math.random(),dataUrl,caption:"",fileName:file.name,group:""}]),{onProgress:d=>setConverting(c=>c+d)});
+    };
     const removeImage=id=>setImages(p=>p.filter(x=>x.id!==id));
     const updateImageCaption=(id,v)=>setImages(p=>p.map(x=>x.id===id?{...x,caption:v}:x));
     const updateImageGroup=(id,v)=>setImages(p=>p.map(x=>x.id===id?{...x,group:v}:x));
@@ -263,7 +271,7 @@ export default function MinorWorksReport({onBack,logoSrc}){
                             {curSup.siteChecks.map(ck=>(
                                 <div key={ck.id} style={{display:"flex",alignItems:"center",gap:6,padding:"6px 8px",borderRadius:6,border:`1px solid ${t.borderLight}`,backgroundColor:t.bgCardAlt,flexWrap:"wrap"}}>
                                     <input value={ck.label} onChange={e=>updSupCheckLabel(curSup.id,ck.id,e.target.value)} style={{flex:"1 1 80px",minWidth:0,padding:"4px 8px",borderRadius:6,border:`1px solid ${t.border}`,fontSize:11,fontWeight:600,outline:"none",boxSizing:"border-box",backgroundColor:t.bgInput,color:t.text,fontFamily:"inherit"}} placeholder="Check..." />
-                                    <YNToggle value={ck.value} onChange={v=>updSupCheck(curSup.id,ck.id,v)} t={t} />
+                                    <YNToggle value={ck.value} onChange={v=>updSupCheck(curSup.id,ck.id,v)} t={t} invert={isNegativeLabel(ck.label)} />
                                     <button onClick={()=>removeSupCheck(curSup.id,ck.id)} style={{padding:"2px 4px",border:"none",backgroundColor:"transparent",color:t.accentRed,cursor:"pointer",fontSize:12}}>✕</button>
                                 </div>
                             ))}
@@ -273,14 +281,14 @@ export default function MinorWorksReport({onBack,logoSrc}){
                     {/* Area + Activity */}
                     <div style={{display:"grid",gridTemplateColumns:mobile?"1fr":"1fr 1fr",gap:12}}>
                         <div><label style={lbl}>Area of Works</label><textarea value={curSup.areaOfWorks} onChange={e=>updSup(curSup.id,"areaOfWorks",e.target.value)} rows={3} style={{...inp,resize:"vertical"}} placeholder="Level, area..." /></div>
-                        <div><label style={lbl}>Activity Description</label><textarea value={curSup.activityDescription} onChange={e=>updSup(curSup.id,"activityDescription",e.target.value)} rows={3} style={{...inp,resize:"vertical"}} placeholder="Describe works carried out..." /></div>
+                        <div><label style={lbl}>Activity Description</label><RichTextEditor key={`act-${curSup.id}`} value={curSup.activityDescription} onChange={v=>updSup(curSup.id,"activityDescription",v)} rows={3} placeholder="Describe works carried out..." t={t} /></div>
                     </div>
                 </div>}
 
                 {/* H&S */}
                 <div style={{backgroundColor:t.bgCard,borderRadius:12,padding:20,marginBottom:14,border:`1px solid ${t.border}`,overflow:"hidden"}}>
                     <div style={{fontSize:14,fontWeight:700,marginBottom:10}}>Health & Safety Issues / Concerns</div>
-                    <textarea value={data.hsIssues} onChange={e=>upd("hsIssues",e.target.value)} rows={3} style={{...inp,resize:"vertical"}} placeholder="N/A or describe..." />
+                    <RichTextEditor value={data.hsIssues} onChange={v=>upd("hsIssues",v)} rows={3} placeholder="N/A or describe..." t={t} />
                 </div>
 
                 {/* Issues */}
@@ -294,7 +302,7 @@ export default function MinorWorksReport({onBack,logoSrc}){
                         <div key={ir.id} style={{padding:12,borderRadius:10,border:`1px solid ${t.border}`,marginBottom:8,backgroundColor:t.bgCardAlt}}>
                             <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><span style={{fontSize:12,fontWeight:700,color:t.textMuted}}>#{idx+1}</span><button onClick={()=>removeIssue(ir.id)} style={{fontSize:11,color:t.accentRed,background:"none",border:"none",cursor:"pointer",fontWeight:600}}>✕</button></div>
                             <div style={{display:"grid",gridTemplateColumns:mobile?"1fr":"1fr 1fr",gap:8}}>
-                                <div><label style={{...lbl,fontSize:10}}>Issue</label><textarea value={ir.issue} onChange={e=>updIssue(ir.id,"issue",e.target.value)} rows={2} style={{...inp,resize:"vertical"}} /></div>
+                                <div><label style={{...lbl,fontSize:10}}>Issue</label><RichTextEditor value={ir.issue} onChange={v=>updIssue(ir.id,"issue",v)} rows={2} t={t} /></div>
                                 <div><label style={{...lbl,fontSize:10}}>Resolution</label><textarea value={ir.resolution} onChange={e=>updIssue(ir.id,"resolution",e.target.value)} rows={2} style={{...inp,resize:"vertical"}} /></div>
                             </div>
                         </div>
@@ -305,9 +313,10 @@ export default function MinorWorksReport({onBack,logoSrc}){
                 <div style={{backgroundColor:t.bgCard,borderRadius:12,padding:20,marginBottom:14,border:`1px solid ${t.border}`,overflow:"hidden"}}>
                     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
                         <div style={{fontSize:14,fontWeight:700}}>Photos</div>
-                        <label style={{padding:"7px 16px",borderRadius:8,border:"none",backgroundColor:t.accent,color:"#fff",cursor:"pointer",fontSize:12,fontWeight:600,display:"inline-flex",alignItems:"center",gap:4,fontFamily:"inherit"}}>+ Upload<input type="file" accept="image/*,.heic,.heif" multiple onChange={handleImageUpload} style={{display:"none"}} /></label>
+                        <label style={{padding:"7px 16px",borderRadius:8,border:"none",backgroundColor:t.accent,color:"#fff",cursor:"pointer",fontSize:12,fontWeight:600,display:"inline-flex",alignItems:"center",gap:4,fontFamily:"inherit"}}>+ Upload<input type="file" accept={IMAGE_ACCEPT} multiple onChange={handleImageUpload} style={{display:"none"}} /></label>
                     </div>
-                    {images.length===0&&<div style={{textAlign:"center",padding:16,color:t.textDim,fontSize:13}}>No photos.</div>}
+                    {converting>0&&<div style={{padding:"8px 12px",marginBottom:10,borderRadius:8,fontSize:12,backgroundColor:t.bgCardAlt,border:`1px solid ${t.border}`,color:t.textMuted}}>Processing {converting} photo{converting!==1?"s":""}… (HEIC photos can take a few seconds)</div>}
+                    {images.length===0&&converting===0&&<div style={{textAlign:"center",padding:16,color:t.textDim,fontSize:13}}>No photos.</div>}
                     <div style={{display:"grid",gridTemplateColumns:mobile?"repeat(2,1fr)":"repeat(4,1fr)",gap:8}}>
                         {images.map((img,idx)=>(
                             <div key={img.id} style={{border:`1px solid ${t.border}`,borderRadius:8,overflow:"hidden",backgroundColor:t.bgCardAlt}}>

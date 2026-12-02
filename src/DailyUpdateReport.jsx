@@ -1,4 +1,7 @@
 import { useState, useRef, useEffect } from "react";
+import { IMAGE_ACCEPT, processImageFiles } from "./shared/images";
+import { RichText, RichTextEditor } from "./shared/RichText";
+import { answerColor, isNegativeLabel } from "./shared/yesNo";
 
 function useDarkMode(){const [d,setD]=useState(()=>window.matchMedia?.("(prefers-color-scheme: dark)").matches??false);useEffect(()=>{const mq=window.matchMedia("(prefers-color-scheme: dark)");const h=e=>setD(e.matches);mq.addEventListener("change",h);return()=>mq.removeEventListener("change",h);},[]);return d;}
 function useMobile(bp=640){const [m,setM]=useState(()=>window.innerWidth<bp);useEffect(()=>{const h=()=>setM(window.innerWidth<bp);window.addEventListener("resize",h);return()=>window.removeEventListener("resize",h);},[bp]);return m;}
@@ -13,17 +16,19 @@ function HeaderSelect({value,onChange,options,placeholder,t,multiline}){
     if(show) return (<div style={w}>{multiline?<textarea value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} rows={2} style={{...f,resize:"vertical",minHeight:38}} />:<input type="text" value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} style={{...f,overflow:"hidden",textOverflow:"ellipsis"}} />}<button onClick={()=>{setMode("select");onChange("");}} style={b}>▼</button></div>);
     return (<div style={w}><select value={value} onChange={e=>onChange(e.target.value)} style={{...f,appearance:"auto"}}><option value="">— Select —</option>{options.map((o,i)=><option key={i} value={o}>{o}</option>)}</select><button onClick={()=>setMode("custom")} style={b}>✎</button></div>);
 }
-function YNToggle({value,onChange,t}){
-    return (<div style={{display:"flex",gap:4}}>{["Yes","No"].map(opt=>(<button key={opt} onClick={()=>onChange(value===opt?"":opt)} style={{padding:"4px 12px",borderRadius:6,fontSize:11,cursor:"pointer",fontFamily:"inherit",border:value===opt?"2px solid transparent":`1px solid ${t.border}`,fontWeight:value===opt?700:400,backgroundColor:value===opt?(opt==="Yes"?t.statusY:t.statusN):t.bgInput,color:value===opt?"#fff":t.text}}>{opt}</button>))}</div>);
+// invert: for negatively phrased questions ("Any issues?") Yes is red and No is green
+function YNToggle({value,onChange,t,invert=false}){
+    return (<div style={{display:"flex",gap:4}}>{["Yes","No"].map(opt=>(<button key={opt} onClick={()=>onChange(value===opt?"":opt)} style={{padding:"4px 12px",borderRadius:6,fontSize:11,cursor:"pointer",fontFamily:"inherit",border:value===opt?"2px solid transparent":`1px solid ${t.border}`,fontWeight:value===opt?700:400,backgroundColor:value===opt?answerColor(opt,invert):t.bgInput,color:value===opt?"#fff":t.text}}>{opt}</button>))}</div>);
 }
 
-const COMPANY_LIST=["AtkinsRéalis","Computacenter","Sword Services","Maber Construction Ltd","Contour","STS","Mitie","Costain"];
+const COMPANY_LIST=["AtkinsRéalis","Computacenter","Sword Services","Maber Construction Ltd","Contour","STS","Mitie"];
+const PROJECT_NAME="Maid Replacement";
 const AUTHOR_LIST=["Fred Tebbenham","Peter Murphy","Mat Godwin","Marius Matei","Karl Wenham"];
 const POSITION_LIST=["CM","Supervisor","Engineer","Operative"];
 const TEAM_LIST=["TEAM 1","TEAM 2","TEAM 3","TEAM 4","TEAM 5","TEAM 6"];
 
 const defaultReport={
-    projectName:"",description:"",site:"",author:"",date:new Date().toISOString().split("T")[0],
+    projectName:PROJECT_NAME,description:"",site:"",author:"",date:new Date().toISOString().split("T")[0],
     engineers:[{id:1,name:"",position:"CM",company:"AtkinsRéalis",date:"",team:""},{id:2,name:"",position:"Supervisor",company:"Computacenter",date:"",team:"TEAM 1"},{id:3,name:"",position:"Engineer",company:"Computacenter",date:"",team:"TEAM 1"}],
     equipment:[{id:1,type:"",checked:"Yes",company:"",team:""}],
     teamActivities:[{id:1,team:"TEAM 1",description:""}],
@@ -32,12 +37,11 @@ const defaultReport={
         {id:4,label:"Step Back carried out",value:"",team:""},{id:5,label:"Leaving IT cable in a safe manner",value:"",team:""},{id:6,label:"Signed off Permits",value:"",team:""},
         {id:7,label:"ATP (Baggage) Permit",value:"",team:""},{id:8,label:"Confined Space Permit",value:"",team:""},{id:9,label:"Street Works Permit",value:"",team:""},{id:10,label:"AWA Permit",value:"",team:""}
     ],
-    issues:[],
-    costainRecipient:""
+    issues:[]
 };
 
-// ─── Client Print ───
-function ClientReport({data,logoSrc,images}){
+// ─── Report Print ───
+function MaidReport({data,logoSrc,images}){
     const c={border:"1px solid #c0c0c0",padding:"6px 10px",fontSize:"10px",verticalAlign:"top"};
     const h={...c,backgroundColor:"#1a3a5c",color:"#fff",fontWeight:700};
     const lh={...c,fontWeight:700,backgroundColor:"#e8eef4",color:"#1a3a5c",width:"18%"};
@@ -92,7 +96,7 @@ function ClientReport({data,logoSrc,images}){
                         {/* Activity */}
                         {activity?.description&&<table style={{width:"100%",borderCollapse:"collapse",marginBottom:10}}>
                             <thead><tr><th style={{...h,fontSize:"11px"}}>Activity Description</th></tr></thead>
-                            <tbody><tr><td style={{...c,whiteSpace:"pre-wrap",lineHeight:1.6}}>{activity.description}</td></tr></tbody>
+                            <tbody><tr><td style={{...c,lineHeight:1.6}}><RichText value={activity.description} /></td></tr></tbody>
                         </table>}
 
                         {/* Permits */}
@@ -117,7 +121,7 @@ function ClientReport({data,logoSrc,images}){
             {/* Issues */}
             <table style={{width:"100%",borderCollapse:"collapse",marginBottom:14}}>
                 <thead><tr><th style={h}>Issues / Requests / Delays</th><th style={h}>Owner</th><th style={h}>Actioned by</th></tr></thead>
-                <tbody>{data.issues.filter(x=>x.description).length===0?<tr><td style={c} colSpan={3}>No issues.</td></tr>:data.issues.map((x,i)=>(<tr key={i}><td style={{...c,whiteSpace:"pre-wrap"}}>{x.description}</td><td style={c}>{x.owner}</td><td style={c}>{x.actionedBy}</td></tr>))}</tbody>
+                <tbody>{data.issues.filter(x=>x.description).length===0?<tr><td style={c} colSpan={3}>No issues.</td></tr>:data.issues.map((x,i)=>(<tr key={i}><td style={c}><RichText value={x.description} /></td><td style={c}>{x.owner}</td><td style={c}>{x.actionedBy}</td></tr>))}</tbody>
             </table>
 
             <div style={{fontSize:"8px",color:"#888",textAlign:"center",paddingTop:8,borderTop:"1px solid #ccc"}}>AtkinsRéalis - Baseline / Référence</div>
@@ -139,85 +143,11 @@ function ClientReport({data,logoSrc,images}){
     );
 }
 
-// ─── Costain Print (simplified) ───
-function CostainReport({data,logoSrc,images}){
-    const c={border:"1px solid #c0c0c0",padding:"6px 10px",fontSize:"11px",verticalAlign:"top"};
-    const h={...c,backgroundColor:"#1a3a5c",color:"#fff",fontWeight:700};
-    const teams=[...new Set(data.engineers.map(e=>e.team).filter(Boolean))].sort();
-    // Group photos by team
-    const teamPhotos={};images.forEach(img=>{const g=img.group||"General";if(!teamPhotos[g])teamPhotos[g]=[];teamPhotos[g].push(img);});
-
-    return (
-        <div style={{fontFamily:"'Segoe UI',Arial,sans-serif",color:"#1a1a1a",backgroundColor:"#fff",maxWidth:"210mm",margin:"0 auto",padding:"10mm",fontSize:"11px",lineHeight:1.6}}>
-            {logoSrc&&<div style={{textAlign:"center",marginBottom:16}}><img src={logoSrc} alt="Logo" style={{height:50,objectFit:"contain"}} /></div>}
-
-            <div style={{fontSize:"14px",fontWeight:700,color:"#1a3a5c",marginBottom:4}}>{data.projectName}</div>
-            <div style={{fontSize:"11px",color:"#555",marginBottom:16}}>Shift Report — {data.date}</div>
-
-            {data.costainRecipient&&<div style={{marginBottom:16}}>Hi {data.costainRecipient},<br/>Please see the shift report from this evening. Photos from the team have been attached for reference.</div>}
-
-            {/* Per-team sections */}
-            {teams.map(team=>{
-                const members=data.engineers.filter(e=>e.team===team&&e.name);
-                const activity=(data.teamActivities||[]).find(a=>a.team===team);
-                const permits=(data.otherInfo||[]).filter(x=>(x.team===team||!x.team)&&x.label&&x.value);
-                const photos=teamPhotos[team]||[];
-                const photoPages=[];for(let i=0;i<photos.length;i+=4)photoPages.push(photos.slice(i,i+4));
-
-                return (
-                    <div key={team} style={{marginBottom:20}}>
-                        <div style={{fontSize:"13px",fontWeight:700,color:"#1a3a5c",borderBottom:"2px solid #1a3a5c",paddingBottom:4,marginBottom:10}}>{team}</div>
-
-                        {/* Team members */}
-                        {members.length>0&&<table style={{width:"100%",borderCollapse:"collapse",marginBottom:10}}>
-                            <thead><tr><th style={h}>Name</th><th style={h}>Position</th></tr></thead>
-                            <tbody>{members.map((e,i)=>(<tr key={i}><td style={c}>{e.name}</td><td style={c}>{e.position}</td></tr>))}</tbody>
-                        </table>}
-
-                        {/* Activity */}
-                        {activity?.description&&<div style={{whiteSpace:"pre-wrap",fontSize:"11px",lineHeight:1.7,marginBottom:10,padding:"8px 10px",border:"1px solid #e0e0e0",borderRadius:4}}>{activity.description}</div>}
-
-                        {/* Permits for this team */}
-                        {permits.length>0&&<table style={{width:"100%",borderCollapse:"collapse",marginBottom:10}}>
-                            <tbody>{permits.map((x,i)=>(<tr key={i}><td style={{...c,width:"60%"}}>{x.label}</td><td style={{...c,textAlign:"center",fontWeight:600,color:x.value==="Yes"?"#059669":"#dc2626"}}>{x.value}</td></tr>))}</tbody>
-                        </table>}
-
-                        {/* Team photos inline */}
-                        {photoPages.map((page,pi)=>(
-                            <div key={pi} style={{...(pi>0?{pageBreakBefore:"always",paddingTop:12}:{})}}>
-                                {pi>0&&logoSrc&&<div style={{textAlign:"center",marginBottom:12}}><img src={logoSrc} alt="Logo" style={{height:50,objectFit:"contain"}} /></div>}
-                                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:10}}>
-                                    {page.map((img,i)=>(<div key={i} style={{border:"1px solid #ddd",borderRadius:4,overflow:"hidden"}}><div style={{aspectRatio:"4/3",display:"flex",alignItems:"center",justifyContent:"center",backgroundColor:"#f8f8f8",overflow:"hidden"}}><img src={img.dataUrl} alt="" style={{maxWidth:"100%",maxHeight:"100%",objectFit:"contain"}} /></div>{img.caption&&<div style={{padding:"3px 6px",fontSize:"8px",color:"#333",backgroundColor:"#f1f5f9",borderTop:"1px solid #ddd",textAlign:"center"}}>{img.caption}</div>}</div>))}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                );
-            })}
-
-            {/* General (unassigned) photos */}
-            {(teamPhotos["General"]||[]).length>0&&(()=>{
-                const pages=[];const gen=teamPhotos["General"];for(let i=0;i<gen.length;i+=4)pages.push(gen.slice(i,i+4));
-                return pages.map((page,pi)=>(
-                    <div key={`g${pi}`} style={{pageBreakBefore:"always",paddingTop:12}}>
-                        {logoSrc&&<div style={{textAlign:"center",marginBottom:12}}><img src={logoSrc} alt="Logo" style={{height:50,objectFit:"contain"}} /></div>}
-                        <div style={{fontSize:"12px",fontWeight:700,color:"#1a3a5c",marginBottom:8,borderBottom:"2px solid #1a3a5c",paddingBottom:4}}>Photos — General</div>
-                        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gridTemplateRows:"1fr 1fr",gap:8,height:"calc(297mm - 80mm)"}}>
-                            {page.map((img,i)=>(<div key={i} style={{border:"1px solid #ddd",borderRadius:4,overflow:"hidden",display:"flex",flexDirection:"column"}}><div style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",backgroundColor:"#f8f8f8",overflow:"hidden"}}><img src={img.dataUrl} alt="" style={{maxWidth:"100%",maxHeight:"100%",objectFit:"contain"}} /></div>{img.caption&&<div style={{padding:"4px 6px",fontSize:"8px",color:"#333",backgroundColor:"#f1f5f9",borderTop:"1px solid #ddd",textAlign:"center"}}>{img.caption}</div>}</div>))}
-                        </div>
-                    </div>
-                ));
-            })()}
-
-            {data.costainRecipient&&<div style={{fontSize:"11px",color:"#555",marginTop:20}}>Thank you and have a great evening.</div>}
-        </div>
-    );
-}
-
 // ─── Main Component ───
 export default function DailyUpdateReport({onBack,logoSrc}){
     const t=useTheme();const mobile=useMobile();
-    const [view,setView]=useState("form"); // form | client | costain
+    const [view,setView]=useState("form"); // form | preview
+    const [converting,setConverting]=useState(0);
     const [data,setData]=useState(defaultReport);
     const [images,setImages]=useState([]);
     const [showWarnings,setShowWarnings]=useState(false);
@@ -242,7 +172,10 @@ export default function DailyUpdateReport({onBack,logoSrc}){
     const addIssue=()=>setData(p=>({...p,issues:[...p.issues,{id:Date.now(),description:"",owner:"",actionedBy:""}]}));
     const removeIssue=id=>setData(p=>({...p,issues:p.issues.filter(x=>x.id!==id)}));
 
-    const handleImageUpload=e=>{Array.from(e.target.files).forEach(file=>{const url=URL.createObjectURL(file);const img=new Image();img.onload=()=>{const MAX=1200;let w=img.width,h=img.height;if(w>MAX||h>MAX){if(w>h){h=Math.round(h*MAX/w);w=MAX}else{w=Math.round(w*MAX/h);h=MAX}}const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;canvas.getContext("2d").drawImage(img,0,0,w,h);const compressed=canvas.toDataURL("image/jpeg",0.7);URL.revokeObjectURL(url);setImages(prev=>[...prev,{id:Date.now()+Math.random(),dataUrl:compressed,caption:"",fileName:file.name,group:""}]);};img.onerror=()=>{URL.revokeObjectURL(url);const reader=new FileReader();reader.onload=ev=>setImages(prev=>[...prev,{id:Date.now()+Math.random(),dataUrl:ev.target.result,caption:"",fileName:file.name,group:""}]);reader.readAsDataURL(file);};img.src=url;});e.target.value="";};
+    const handleImageUpload=e=>{
+        const files=Array.from(e.target.files);e.target.value="";
+        processImageFiles(files,(dataUrl,file)=>setImages(prev=>[...prev,{id:Date.now()+Math.random(),dataUrl,caption:"",fileName:file.name,group:""}]),{onProgress:d=>setConverting(c=>c+d)});
+    };
     const removeImage=id=>setImages(p=>p.filter(x=>x.id!==id));
     const updateImageCaption=(id,v)=>setImages(p=>p.map(x=>x.id===id?{...x,caption:v}:x));
     const updateImageGroup=(id,v)=>setImages(p=>p.map(x=>x.id===id?{...x,group:v}:x));
@@ -269,16 +202,14 @@ export default function DailyUpdateReport({onBack,logoSrc}){
     const lbl={fontSize:11,fontWeight:600,color:t.textMuted,marginBottom:4,display:"block",textTransform:"uppercase",letterSpacing:"0.5px"};
 
     // ─── Preview ───
-    if(view==="client"||view==="costain") return (
+    if(view==="preview") return (
         <div style={{minHeight:"100vh",backgroundColor:t.bg}}>
             <div style={{position:"sticky",top:0,zIndex:10,backgroundColor:"#1e293b",padding:"10px 20px",display:"flex",alignItems:"center",gap:12,boxShadow:"0 2px 8px rgba(0,0,0,0.2)",flexWrap:"wrap"}}>
                 <button onClick={()=>setView("form")} style={{padding:"8px 16px",borderRadius:8,border:"1px solid #475569",backgroundColor:"transparent",color:"#e2e8f0",cursor:"pointer",fontSize:13,fontWeight:600,fontFamily:"inherit"}}>← Back</button>
                 <button onClick={handlePrint} style={{padding:"8px 20px",borderRadius:8,border:"none",background:"linear-gradient(135deg,#059669,#10b981)",color:"#fff",cursor:"pointer",fontSize:13,fontWeight:700,fontFamily:"inherit"}}>Print / Save PDF</button>
-                <span style={{padding:"4px 12px",borderRadius:6,fontSize:12,fontWeight:700,backgroundColor:view==="client"?"#2563eb":"#7c3aed",color:"#fff"}}>{view==="client"?"Client Report":"Costain Report"}</span>
-                <button onClick={()=>setView(view==="client"?"costain":"client")} style={{padding:"6px 14px",borderRadius:8,border:"1px solid #475569",backgroundColor:"transparent",color:"#94a3b8",cursor:"pointer",fontSize:12,fontFamily:"inherit"}}>Switch to {view==="client"?"Costain":"Client"}</button>
             </div>
             <div ref={printRef} style={{margin:"20px auto",maxWidth:900,backgroundColor:"#fff",boxShadow:"0 4px 24px rgba(0,0,0,0.12)",borderRadius:4,overflow:"hidden"}}>
-                {view==="client"?<ClientReport data={data} logoSrc={logoSrc} images={images} />:<CostainReport data={data} logoSrc={logoSrc} images={images} />}
+                <MaidReport data={data} logoSrc={logoSrc} images={images} />
             </div>
         </div>
     );
@@ -289,13 +220,12 @@ export default function DailyUpdateReport({onBack,logoSrc}){
             <div style={{background:t.topBar,padding:"14px 20px",display:"flex",alignItems:"center",justifyContent:"space-between",position:"sticky",top:0,zIndex:10,boxShadow:"0 4px 16px rgba(0,0,0,0.15)",flexWrap:"wrap",gap:10}}>
                 <div style={{display:"flex",alignItems:"center",gap:12}}>
                     {onBack&&<button onClick={onBack} style={{padding:"6px 12px",borderRadius:8,border:"1px solid #475569",backgroundColor:"transparent",color:"#cbd5e1",cursor:"pointer",fontSize:12,fontWeight:600,fontFamily:"inherit"}}>← Menu</button>}
-                    <div><div style={{fontSize:15,fontWeight:800,color:t.topBarText}}>Costain Report</div><div style={{fontSize:10,color:"#64748b",marginTop:2}}>Client + Costain — AtkinsRéalis</div></div>
+                    <div><div style={{fontSize:15,fontWeight:800,color:t.topBarText}}>Maid Replacement Report</div><div style={{fontSize:10,color:"#64748b",marginTop:2}}>Daily update — AtkinsRéalis</div></div>
                 </div>
                 <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
                     <button onClick={handleLoad} style={{padding:"7px 14px",borderRadius:8,border:"1px solid #475569",backgroundColor:"transparent",color:"#cbd5e1",cursor:"pointer",fontSize:12,fontWeight:600,fontFamily:"inherit"}}>Load</button>
                     <button onClick={handleSave} style={{padding:"7px 14px",borderRadius:8,border:"1px solid #475569",backgroundColor:"transparent",color:"#cbd5e1",cursor:"pointer",fontSize:12,fontWeight:600,fontFamily:"inherit"}}>Save</button>
-                    <button onClick={()=>tryPreview("client")} style={{padding:"7px 14px",borderRadius:8,border:"none",backgroundColor:"#2563eb",color:"#fff",cursor:"pointer",fontSize:12,fontWeight:700,fontFamily:"inherit"}}>Client</button>
-                    <button onClick={()=>tryPreview("costain")} style={{padding:"7px 14px",borderRadius:8,border:"none",backgroundColor:"#7c3aed",color:"#fff",cursor:"pointer",fontSize:12,fontWeight:700,fontFamily:"inherit"}}>Costain</button>
+                    <button onClick={()=>tryPreview("preview")} style={{padding:"7px 14px",borderRadius:8,border:"none",backgroundColor:"#2563eb",color:"#fff",cursor:"pointer",fontSize:12,fontWeight:700,fontFamily:"inherit"}}>Preview</button>
                 </div>
             </div>
 
@@ -304,7 +234,7 @@ export default function DailyUpdateReport({onBack,logoSrc}){
                 <div style={{backgroundColor:t.bgCard,borderRadius:12,padding:20,marginBottom:14,border:`1px solid ${t.border}`,overflow:"hidden"}}>
                     <div style={{fontSize:14,fontWeight:700,marginBottom:14}}>Project Details</div>
                     <div style={{display:"grid",gridTemplateColumns:mobile?"1fr":"minmax(0,1fr) minmax(0,1fr)",gap:12}}>
-                        <div style={{minWidth:0,overflow:"hidden"}}><label style={lbl}>Project Name</label><HeaderSelect value={data.projectName} onChange={v=>upd("projectName",v)} options={["WP2 Maid Replacement Installation","T2 Baggage Programme Trance 3 Backbone Phase 2","T2A Security Phase 6 Works","T4 Security Project"]} placeholder="Project name" t={t} /></div>
+                        <div style={{minWidth:0,overflow:"hidden"}}><label style={lbl}>Project Name</label><HeaderSelect value={data.projectName} onChange={v=>upd("projectName",v)} options={[PROJECT_NAME,"T2 Baggage Programme Trance 3 Backbone Phase 2","T2A Security Phase 6 Works","T4 Security Project"]} placeholder="Project name" t={t} /></div>
                         <div style={{minWidth:0,overflow:"hidden"}}><label style={lbl}>Author</label><HeaderSelect value={data.author} onChange={v=>upd("author",v)} options={AUTHOR_LIST} placeholder="Author" t={t} /></div>
                         <div style={{minWidth:0,overflow:"hidden"}}><label style={lbl}>Description</label><HeaderSelect value={data.description} onChange={v=>upd("description",v)} options={[]} placeholder="e.g. Fibre migrations – T4, T5" t={t} multiline /></div>
                         <div style={{minWidth:0,overflow:"hidden"}}><label style={lbl}>Date</label><input type="date" value={data.date} onChange={e=>upd("date",e.target.value)} style={inp} /></div>
@@ -363,7 +293,7 @@ export default function DailyUpdateReport({onBack,logoSrc}){
                                 </div>
                                 <button onClick={()=>removeActivity(act.id)} style={{fontSize:11,color:t.accentRed,background:"none",border:"none",cursor:"pointer",fontWeight:600}}>✕ Remove</button>
                             </div>
-                            <textarea value={act.description} onChange={e=>updActivity(act.id,"description",e.target.value)} rows={5} style={{...inp,resize:"vertical",minHeight:80}} placeholder={""} />
+                            <RichTextEditor value={act.description} onChange={v=>updActivity(act.id,"description",v)} rows={5} placeholder="Describe the team's activity..." t={t} />
                         </div>
                     ))}
                     {(data.teamActivities||[]).length===0&&<div style={{textAlign:"center",padding:16,color:t.textDim,fontSize:13}}>No activity entries. Add one per team.</div>}
@@ -383,7 +313,7 @@ export default function DailyUpdateReport({onBack,logoSrc}){
                                     <option value="">All</option>
                                     {TEAM_LIST.map(tm=><option key={tm} value={tm}>{tm}</option>)}
                                 </select>
-                                <YNToggle value={item.value} onChange={v=>updInfo(item.id,v)} t={t} />
+                                <YNToggle value={item.value} onChange={v=>updInfo(item.id,v)} t={t} invert={isNegativeLabel(item.label)} />
                                 <button onClick={()=>removeInfo(item.id)} style={{padding:"2px 6px",border:"none",backgroundColor:"transparent",color:t.accentRed,cursor:"pointer",fontSize:14,flexShrink:0}}>✕</button>
                             </div>
                         ))}
@@ -401,7 +331,7 @@ export default function DailyUpdateReport({onBack,logoSrc}){
                         <div key={iss.id} style={{padding:12,borderRadius:10,border:`1px solid ${t.border}`,marginBottom:8,backgroundColor:t.bgCardAlt}}>
                             <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><span style={{fontSize:12,fontWeight:700,color:t.textMuted}}>Issue #{idx+1}</span><button onClick={()=>removeIssue(iss.id)} style={{fontSize:11,color:t.accentRed,background:"none",border:"none",cursor:"pointer",fontWeight:600}}>✕</button></div>
                             <div style={{display:"grid",gridTemplateColumns:mobile?"1fr":"2fr 1fr 1fr",gap:8}}>
-                                <div><label style={{...lbl,fontSize:9}}>Description</label><textarea value={iss.description} onChange={e=>updIssue(iss.id,"description",e.target.value)} rows={2} style={{...inp,resize:"vertical"}} /></div>
+                                <div><label style={{...lbl,fontSize:9}}>Description</label><RichTextEditor value={iss.description} onChange={v=>updIssue(iss.id,"description",v)} rows={2} t={t} /></div>
                                 <div><label style={{...lbl,fontSize:9}}>Owner</label><input value={iss.owner} onChange={e=>updIssue(iss.id,"owner",e.target.value)} style={inp} /></div>
                                 <div><label style={{...lbl,fontSize:9}}>Actioned by</label><input value={iss.actionedBy} onChange={e=>updIssue(iss.id,"actionedBy",e.target.value)} style={inp} /></div>
                             </div>
@@ -409,20 +339,14 @@ export default function DailyUpdateReport({onBack,logoSrc}){
                     ))}
                 </div>
 
-                {/* Costain extras */}
-                <div style={{backgroundColor:t.bgCard,borderRadius:12,padding:20,marginBottom:14,border:`1px solid ${t.border}`,overflow:"hidden"}}>
-                    <div style={{fontSize:14,fontWeight:700,marginBottom:10}}>Costain Report Extras</div>
-                    <div style={{fontSize:11,color:t.textDim,marginBottom:10}}>Recipient name for the Costain version greeting.</div>
-                    <div><label style={lbl}>Recipient Name</label><input value={data.costainRecipient} onChange={e=>upd("costainRecipient",e.target.value)} style={inp} placeholder="e.g. Andrei" /></div>
-                </div>
-
                 {/* Photos */}
                 <div style={{backgroundColor:t.bgCard,borderRadius:12,padding:20,marginBottom:14,border:`1px solid ${t.border}`,overflow:"hidden"}}>
                     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
                         <div style={{fontSize:14,fontWeight:700}}>Photos</div>
-                        <label style={{padding:"7px 16px",borderRadius:8,border:"none",backgroundColor:t.accent,color:"#fff",cursor:"pointer",fontSize:12,fontWeight:600,display:"inline-flex",alignItems:"center",gap:4,fontFamily:"inherit"}}>+ Upload<input type="file" accept="image/*,.heic,.heif" multiple onChange={handleImageUpload} style={{display:"none"}} /></label>
+                        <label style={{padding:"7px 16px",borderRadius:8,border:"none",backgroundColor:t.accent,color:"#fff",cursor:"pointer",fontSize:12,fontWeight:600,display:"inline-flex",alignItems:"center",gap:4,fontFamily:"inherit"}}>+ Upload<input type="file" accept={IMAGE_ACCEPT} multiple onChange={handleImageUpload} style={{display:"none"}} /></label>
                     </div>
-                    {images.length===0&&<div style={{textAlign:"center",padding:16,color:t.textDim,fontSize:13}}>No photos.</div>}
+                    {converting>0&&<div style={{padding:"8px 12px",marginBottom:10,borderRadius:8,fontSize:12,backgroundColor:t.bgCardAlt,border:`1px solid ${t.border}`,color:t.textMuted}}>Processing {converting} photo{converting!==1?"s":""}… (HEIC photos can take a few seconds)</div>}
+                    {images.length===0&&converting===0&&<div style={{textAlign:"center",padding:16,color:t.textDim,fontSize:13}}>No photos.</div>}
                     <div style={{display:"grid",gridTemplateColumns:mobile?"repeat(2,1fr)":"repeat(4,1fr)",gap:8}}>
                         {images.map((img,idx)=>(
                             <div key={img.id} style={{border:`1px solid ${t.border}`,borderRadius:8,overflow:"hidden",backgroundColor:t.bgCardAlt}}>
@@ -469,8 +393,7 @@ export default function DailyUpdateReport({onBack,logoSrc}){
                 {/* Bottom */}
                 <div style={{display:"flex",gap:10,justifyContent:"center",padding:"14px 0 36px",flexWrap:"wrap"}}>
                     <button onClick={handleSave} style={{padding:"12px 24px",borderRadius:10,border:`2px solid ${t.border}`,backgroundColor:t.bgCard,color:t.text,cursor:"pointer",fontSize:14,fontWeight:700,fontFamily:"inherit"}}>Save Draft</button>
-                    <button onClick={()=>tryPreview("client")} style={{padding:"12px 24px",borderRadius:10,border:"none",backgroundColor:"#2563eb",color:"#fff",cursor:"pointer",fontSize:14,fontWeight:700,fontFamily:"inherit",boxShadow:"0 4px 16px rgba(0,0,0,0.2)"}}>Client Report</button>
-                    <button onClick={()=>tryPreview("costain")} style={{padding:"12px 24px",borderRadius:10,border:"none",backgroundColor:"#7c3aed",color:"#fff",cursor:"pointer",fontSize:14,fontWeight:700,fontFamily:"inherit",boxShadow:"0 4px 16px rgba(0,0,0,0.2)"}}>Costain Report</button>
+                    <button onClick={()=>tryPreview("preview")} style={{padding:"12px 24px",borderRadius:10,border:"none",backgroundColor:"#2563eb",color:"#fff",cursor:"pointer",fontSize:14,fontWeight:700,fontFamily:"inherit",boxShadow:"0 4px 16px rgba(0,0,0,0.2)"}}>Generate Report</button>
                 </div>
             </div>
         </div>
