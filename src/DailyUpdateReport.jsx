@@ -261,7 +261,7 @@ export default function DailyUpdateReport({onBack,logoSrc}){
     };
     const tryPreview=(target)=>{setPendingView(target);setShowWarnings(true);};
 
-    const handlePrint=()=>{const win=window.open("","_blank");win.document.write(`<!DOCTYPE html><html><head><title>Costain Report - ${data.date}</title><style>@media print{body{margin:0}@page{size:A4;margin:8mm}thead{display:table-header-group}}body{font-family:'Segoe UI',Arial,sans-serif;margin:0;padding:0;background:#fff;color:#1a1a1a;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>${printRef.current.innerHTML}</body></html>`);win.document.close();setTimeout(()=>win.print(),400);};
+    const handlePrint=()=>{const win=window.open("","_blank");win.document.write(`<!DOCTYPE html><html><head><title>MAID  Report - ${data.date}</title><style>@media print{body{margin:0}@page{size:A4;margin:8mm}thead{display:table-header-group}}body{font-family:'Segoe UI',Arial,sans-serif;margin:0;padding:0;background:#fff;color:#1a1a1a;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>${printRef.current.innerHTML}</body></html>`);win.document.close();setTimeout(()=>win.print(),400);};
     const handleSave=()=>{const blob=new Blob([JSON.stringify({...data,images},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`MAID_Replacement_Project_Report_${data.date}.json`;a.click();URL.revokeObjectURL(url);};
     const handleLoad=()=>{const input=document.createElement("input");input.type="file";input.accept=".json";input.onchange=e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(d.images){setImages(d.images);delete d.images;}setData(d);}catch{alert("Invalid JSON");}};reader.readAsText(file);};input.click();};
 
@@ -363,7 +363,7 @@ export default function DailyUpdateReport({onBack,logoSrc}){
                                 </div>
                                 <button onClick={()=>removeActivity(act.id)} style={{fontSize:11,color:t.accentRed,background:"none",border:"none",cursor:"pointer",fontWeight:600}}>✕ Remove</button>
                             </div>
-                            <textarea value={act.description} onChange={e=>updActivity(act.id,"description",e.target.value)} rows={5} style={{...inp,resize:"vertical",minHeight:80}} placeholder={"Hi Peter, hope you're well.\n Please insert the works completed by your team."} />
+                            <textarea value={act.description} onChange={e=>updActivity(act.id,"description",e.target.value)} rows={5} style={{...inp,resize:"vertical",minHeight:80}} placeholder={"Hi Peter, hope you're well.\nPlease insert the works completed by your team."} />
                         </div>
                     ))}
                     {(data.teamActivities||[]).length===0&&<div style={{textAlign:"center",padding:16,color:t.textDim,fontSize:13}}>No activity entries. Add one per team.</div>}
