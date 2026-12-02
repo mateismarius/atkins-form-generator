@@ -363,7 +363,7 @@ export default function DailyUpdateReport({onBack,logoSrc}){
                                 </div>
                                 <button onClick={()=>removeActivity(act.id)} style={{fontSize:11,color:t.accentRed,background:"none",border:"none",cursor:"pointer",fontWeight:600}}>✕ Remove</button>
                             </div>
-                            <textarea value={act.description} onChange={e=>updActivity(act.id,"description",e.target.value)} rows={5} style={{...inp,resize:"vertical",minHeight:80}} placeholder={"• 21.30 Attended NABs Briefing\n• 22.00 Commenced cable pulling\n• 02.00 Permits deactivated"} />
+                            <textarea value={act.description} onChange={e=>updActivity(act.id,"description",e.target.value)} rows={5} style={{...inp,resize:"vertical",minHeight:80}} placeholder={"Hi Peter, hope you're well.\n Please insert the works completed by your team."} />
                         </div>
                     ))}
                     {(data.teamActivities||[]).length===0&&<div style={{textAlign:"center",padding:16,color:t.textDim,fontSize:13}}>No activity entries. Add one per team.</div>}
