@@ -24,12 +24,12 @@ function YNToggle({value,onChange,t,invert=false}){
 const COMPANY_LIST=["AtkinsRéalis","Computacenter","Sword Services","Maber Construction Ltd","Contour","STS","Mitie"];
 const PROJECT_NAME="Maid Replacement";
 const AUTHOR_LIST=["Fred Tebbenham","Peter Murphy","Mat Godwin","Marius Matei","Karl Wenham"];
-const POSITION_LIST=["CM","Supervisor","Engineer","Operative"];
+const POSITION_LIST=["Construction Manager","Supervisor","Engineer","Operative"];
 const TEAM_LIST=["TEAM 1","TEAM 2","TEAM 3","TEAM 4","TEAM 5","TEAM 6"];
 
 const defaultReport={
     projectName:PROJECT_NAME,description:"",site:"",author:"",date:new Date().toISOString().split("T")[0],
-    engineers:[{id:1,name:"",position:"CM",company:"AtkinsRéalis",date:"",team:""},{id:2,name:"",position:"Supervisor",company:"Computacenter",date:"",team:"TEAM 1"},{id:3,name:"",position:"Engineer",company:"Computacenter",date:"",team:"TEAM 1"}],
+    engineers:[{id:1,name:"",position:"Construction Manager",company:"AtkinsRéalis",date:"",team:""},{id:2,name:"",position:"Supervisor",company:"Computacenter",date:"",team:"TEAM 1"},{id:3,name:"",position:"Engineer",company:"Computacenter",date:"",team:"TEAM 1"}],
     equipment:[{id:1,type:"",checked:"Yes",company:"",team:""}],
     teamActivities:[{id:1,team:"TEAM 1",description:""}],
     otherInfo:[
