@@ -24,7 +24,7 @@ function YNToggle({value,onChange,t,invert=false}){
 const COMPANY_LIST=["AtkinsRéalis","Computacenter","Sword Services","Maber Construction Ltd","Contour","STS","Mitie"];
 const PROJECT_NAME="Maid Replacement";
 const AUTHOR_LIST=["Fred Tebbenham","Peter Murphy","Mat Godwin","Marius Matei","Karl Wenham"];
-const POSITION_LIST=["Construction Manager","Supervisor","Engineer","Operative"];
+const POSITION_LIST=["Construction Manager", "Implementation Manager", "Project Support Engineer", "Supervisor","Engineer","Operative"];
 const TEAM_LIST=["TEAM 1","TEAM 2","TEAM 3","TEAM 4","TEAM 5","TEAM 6"];
 
 const defaultReport={
